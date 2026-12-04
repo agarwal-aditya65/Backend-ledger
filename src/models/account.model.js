@@ -22,7 +22,8 @@ const accountSchema = new mongoose.Schema({
         type: String,
         required: [true, "Currency is required for creating an account"],
         default: "INR"
-    }
+    },
+    lockVersion: { type: Number, default: 0 },
 },{
     timestamps: true
 }) 
@@ -30,7 +31,7 @@ const accountSchema = new mongoose.Schema({
 
 accountSchema.index({user: 1, status: 1})
 
-accountSchema.methods.getBalance = async function(){
+accountSchema.methods.getBalance = async function(session){
     const balanceData = await ledgerModel.aggregate([
         {$match: {account: this._id}},
         {
@@ -63,7 +64,7 @@ accountSchema.methods.getBalance = async function(){
             balance: {$subtract: ["$totalCredit","$totalDebit"]}
             }
         }
-    ])
+    ]).session(session||null)
 
     if(balanceData.length ===0){
         return 0

@@ -1,4 +1,5 @@
 const express = require("express")
+const path = require("path")
 const cookieParser = require("cookie-parser")
 
 
@@ -6,6 +7,11 @@ const app = express()
 
 app.use(express.json())
 app.use(cookieParser())
+
+/**
+* - Serve the frontend (same origin as the API, so the auth cookie just works)
+*/
+app.use(express.static(path.join(__dirname, "..", "frontend")))
 
 /**
 * - Routes required
@@ -19,7 +25,7 @@ const transactionRoutes = require("./routes/transaction.routes")
 * - Use Routes
 */
 
-app.get("/",(req,res)=>{
+app.get("/health",(req,res)=>{
     res.send("Ledger service is up and running.")
 })
 app.use("/api/auth", authRouter)

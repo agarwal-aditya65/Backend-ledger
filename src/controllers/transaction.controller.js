@@ -33,8 +33,21 @@ async function createTransaction(req, res) {
     });
   }
 
+  if (!(Number(amount) > 0)) {
+    return res.status(400).json({
+      message: "Amount must be greater than zero",
+    });
+  }
+
+  if (String(fromAccount) === String(toAccount)) {
+    return res.status(400).json({
+      message: "fromAccount and toAccount must be different",
+    });
+  }
+
   const fromUserAccount = await accountModel.findOne({
     _id: fromAccount,
+    user: req.user._id,
   });
 
   const toUserAccount = await accountModel.findOne({
@@ -108,71 +121,60 @@ async function createTransaction(req, res) {
     });
   }
 
-  let transaction;
+    let transaction;
 
   try {
-    /**
-     * 5,6,7,8,9
-     */
-
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
-    transaction = (
-      await transactionModel.create(
-        [
-          {
-            fromAccount,
-            toAccount,
-            amount,
-            idempotencyKey,
-            status: "PENDING",
-          },
-        ],
+    await mongoose.connection.transaction(async (session) => {
+      // Lock the sender's account row. A second transfer from the same
+      // account conflicts here and is retried automatically.
+      await accountModel.updateOne(
+        { _id: fromAccount },
+        { $inc: { lockVersion: 1 } },
         { session },
-      )
-    )[0];
+      );
 
-    const debitLedgerEntry = await ledgerModel.create(
-      [
-        {
-          account: fromAccount,
-          amount: amount,
-          transaction: transaction._id,
-          type: "DEBIT",
-        },
-      ],
-      { session },
-    );
+      // Balance check now happens inside the transaction
+      const currentBalance = await fromUserAccount.getBalance(session);
+      if (currentBalance < amount) {
+        const err = new Error("INSUFFICIENT_FUNDS");
+        err.balance = currentBalance;
+        throw err;
+      }
 
-    await (() => {
-      return new Promise((resolve) => setTimeout(resolve, 15 * 1000));
-    })();
+      const [tx] = await transactionModel.create(
+        [{ fromAccount, toAccount, amount, idempotencyKey, status: "COMPLETED" }],
+        { session },
+      );
 
-    const creditLedgerEntry = await ledgerModel.create(
-      [
-        {
-          account: toAccount,
-          amount: amount,
-          transaction: transaction._id,
-          type: "CREDIT",
-        },
-      ],
-      { session },
-    );
+      await ledgerModel.create(
+        [
+          { account: fromAccount, amount, transaction: tx._id, type: "DEBIT" },
+          { account: toAccount, amount, transaction: tx._id, type: "CREDIT" },
+        ],
+        { session, ordered: true },
+      );
 
-    await transactionModel.findOneAndUpdate(
-      { _id: transaction._id },
-      { status: "COMPLETED" },
-      { session },
-    );
-
-    await session.commitTransaction();
-    session.endSession();
+      transaction = tx;
+    });
   } catch (error) {
+    if (error.message === "INSUFFICIENT_FUNDS") {
+      return res.status(400).json({
+        message: `Insufficient balance. Current balance is ${error.balance}. Requested amount is ${amount}.`,
+      });
+    }
+
+    // Change (c): same idempotency key arrived twice at the same moment
+    if (error.code === 11000) {
+      const existing = await transactionModel.findOne({ idempotencyKey });
+      return res.status(200).json({
+        message: "Transaction already processed",
+        transaction: existing,
+      });
+    }
+
+    console.error("Transfer error:", error);
     return res.status(400).json({
-      message:
-        "Transaction is Pending due to some issue, please retry after sometime",
+      message: "Transaction could not be completed, please retry after sometime",
     });
   }
 
@@ -299,7 +301,25 @@ async function createInitialFundsTransaction(req, res) {
   }
 }
 
+/**
+ * - Get transaction history of the logged-in user
+ * - GET /api/transactions
+ * - Returns every transaction that touches one of the user's accounts
+ */
+async function getUserTransactions(req, res) {
+  const accounts = await accountModel.find({ user: req.user._id }).select("_id");
+  const ids = accounts.map((a) => a._id);
+
+  const transactions = await transactionModel
+    .find({ $or: [{ fromAccount: { $in: ids } }, { toAccount: { $in: ids } }] })
+    .sort({ createdAt: -1 })
+    .limit(100);
+
+  return res.status(200).json({ transactions });
+}
+
 module.exports = {
   createTransaction,
   createInitialFundsTransaction,
+  getUserTransactions,
 };

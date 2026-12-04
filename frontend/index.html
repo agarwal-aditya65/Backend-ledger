@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger Bank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ SIGN IN / REGISTER ============ -->
+<div id="authView" class="auth hidden">
+  <aside class="auth-art">
+    <div class="brand light"><span class="mark">L</span>Ledger Bank</div>
+    <div class="art-copy">
+      <h1>Every rupee, accounted for.</h1>
+      <p>Balances come from an unchangeable ledger, so what you see is always what happened.</p>
+    </div>
+    <div class="passbook" aria-hidden="true">
+      <div class="pb-row"><span>Opening balance</span><b>₹ 5,000.00</b></div>
+      <div class="pb-row out"><span>Sent to Bob</span><b>− ₹ 200.00</b></div>
+      <div class="pb-row in"><span>Received from treasury</span><b>+ ₹ 1,500.00</b></div>
+      <div class="pb-row sum"><span>Balance</span><b>₹ 6,300.00</b></div>
+    </div>
+  </aside>
+
+  <section class="auth-form">
+    <div class="form-wrap">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="login" role="tab">Log in</button>
+        <button class="tab" data-tab="register" role="tab">Create account</button>
+      </div>
+
+      <form id="loginForm" class="stack">
+        <h2>Welcome back</h2>
+        <label>Email <input name="email" type="email" required autocomplete="email"></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="btn primary wide" type="submit">Log in</button>
+      </form>
+
+      <form id="registerForm" class="stack hidden">
+        <h2>Open your ledger</h2>
+        <label>Full name <input name="name" type="text" required autocomplete="name"></label>
+        <label>Email <input name="email" type="email" required autocomplete="email"></label>
+        <label>Password <input name="password" type="password" required minlength="6" autocomplete="new-password"></label>
+        <button class="btn primary wide" type="submit">Create user</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<!-- ============ DASHBOARD ============ -->
+<div id="appView" class="hidden">
+  <header class="topbar">
+    <div class="brand"><span class="mark">L</span>Ledger Bank</div>
+    <div class="who">
+      <span class="avatar" id="avatar"></span>
+      <span class="who-text"><b id="userName"></b><small id="userEmail"></small></span>
+      <button id="logoutBtn" class="btn ghost small">Log out</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <div>
+        <p class="greet" id="greeting"></p>
+        <p class="total-label">Total balance</p>
+        <p class="total" id="totalBalance">₹0.00</p>
+      </div>
+      <div class="hero-actions">
+        <button id="refreshBtn" class="btn ghost">Refresh</button>
+        <button id="createAccountBtn" class="btn primary">Open new account</button>
+      </div>
+    </section>
+
+    <div class="layout">
+      <div class="col-main">
+        <section>
+          <h2 class="sec">Accounts</h2>
+          <div id="accounts" class="accounts"></div>
+        </section>
+
+        <section>
+          <h2 class="sec">Recent activity</h2>
+          <div id="activity" class="activity"></div>
+        </section>
+      </div>
+
+      <aside class="col-side">
+        <section class="panel">
+          <div class="seg" role="tablist">
+            <button class="seg-btn active" data-pane="send" role="tab">Send money</button>
+            <button class="seg-btn" data-pane="fund" role="tab">Add funds</button>
+          </div>
+
+          <form id="transferForm" class="stack pane" data-pane="send">
+            <label>From
+              <select id="fromAccount" name="fromAccount" required></select>
+            </label>
+            <label>To (account ID)
+              <input name="toAccount" type="text" required placeholder="Paste the recipient's account ID" autocomplete="off" spellcheck="false">
+            </label>
+            <label>Amount
+              <div class="money"><span>₹</span><input name="amount" type="number" min="0.01" step="any" required placeholder="0.00"></div>
+            </label>
+            <label>Idempotency key
+              <div class="row gap">
+                <input id="transferKey" name="idempotencyKey" type="text" required spellcheck="false">
+                <button type="button" class="btn ghost small" data-regen="transferKey">New</button>
+              </div>
+            </label>
+            <label class="check"><input id="autoKey" type="checkbox" checked><span>Use a new key after each successful transfer</span></label>
+            <button id="transferBtn" class="btn primary wide" type="submit">Send money</button>
+          </form>
+
+          <form id="fundsForm" class="stack pane hidden" data-pane="fund">
+            <p class="muted">Credit an account from the system treasury. Only the system user can do this.</p>
+            <label>Account
+              <select id="fundsAccountSelect"><option value="">Other account…</option></select>
+            </label>
+            <label>Account ID
+              <input name="toAccount" id="fundsTo" type="text" required placeholder="Account ID" autocomplete="off" spellcheck="false">
+            </label>
+            <label>Amount
+              <div class="money"><span>₹</span><input name="amount" type="number" min="0.01" step="any" required placeholder="0.00"></div>
+            </label>
+            <label>Idempotency key
+              <div class="row gap">
+                <input id="fundsKey" name="idempotencyKey" type="text" required spellcheck="false">
+                <button type="button" class="btn ghost small" data-regen="fundsKey">New</button>
+              </div>
+            </label>
+            <button id="fundsBtn" class="btn dark wide" type="submit">Add funds</button>
+          </form>
+        </section>
+      </aside>
+    </div>
+
+    <details class="dev">
+      <summary>Developer console</summary>
+      <div class="row end"><button id="clearLog" class="btn ghost small">Clear</button></div>
+      <div id="log" class="log"></div>
+    </details>
+  </main>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

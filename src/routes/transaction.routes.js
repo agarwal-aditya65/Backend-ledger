@@ -12,6 +12,13 @@ const transactionRoutes = Router();
 transactionRoutes.post("/",authMiddleware.authMiddleware,transactionController.createTransaction)
 
 /**
+ * - GET /api/transactions/
+ * - Transaction history of the logged-in user
+*/
+
+transactionRoutes.get("/",authMiddleware.authMiddleware,transactionController.getUserTransactions)
+
+/**
  * - POST /api/transactions/system/initial-funds
  * - Create initial funds transaction from system user
 */
